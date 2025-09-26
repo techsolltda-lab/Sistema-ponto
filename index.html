@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Sistema de Ponto</title>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input, button { padding: 8px; margin: 5px 0; }
+    button { cursor: pointer; }
+    #lista { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Sistema de Ponto</h1>
+
+  <!-- Login -->
+  <div id="auth">
+    <h2>Entrar / Cadastrar</h2>
+    <input type="email" id="email" placeholder="Seu email"><br>
+    <input type="password" id="password" placeholder="Sua senha"><br>
+    <button onclick="signup()">Cadastrar</button>
+    <button onclick="login()">Entrar</button>
+  </div>
+
+  <!-- Painel após login -->
+  <div id="painel" style="display:none;">
+    <h2>Bem-vindo <span id="userEmail"></span></h2>
+    <div>
+      <button onclick="registrar('entrada')">Registrar Entrada</button>
+      <button onclick="registrar('saida_almoco')">Registrar Saída Almoço</button>
+      <button onclick="registrar('volta_almoco')">Registrar Volta Almoço</button>
+      <button onclick="registrar('fim_expediente')">Registrar Fim Expediente</button>
+      <button onclick="listar()">Ver Meus Registros</button>
+      <button onclick="logout()">Sair</button>
+    </div>
+
+    <h3>Meus Registros</h3>
+    <ul id="lista"></ul>
+  </div>
+
+  <script>
+    // Configuração do Supabase
+    const SUPABASE_URL = "https://ortfrkcpmoawodkmyvaz.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ydGZya2NwbW9hd29ka215dmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODUxOTEsImV4cCI6MjA3NDQ2MTE5MX0.OSDlTVfY6cYUkNEQJYIKrCbm9oMGpDMD8oBK7JXseyY";
+
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Cadastrar usuário
+    async function signup() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const { error } = await supabase.auth.signUp({ email, password });
+      if (error) alert(error.message);
+      else alert("Cadastro iniciado! Confirme seu e-mail antes de entrar.");
+    }
+
+    // Login
+    async function login() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return alert(error.message);
+      document.getElementById("auth").style.display = "none";
+      document.getElementById("painel").style.display = "block";
+      document.getElementById("userEmail").innerText = email;
+      listar();
+    }
+
+    // Registrar ponto
+    async function registrar(tipo) {
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) return alert("Precisa estar logado!");
+      const { error } = await supabase.from("registros").insert({
+        colaborador_id: user.id,
+        tipo
+      });
+      if (error) alert(error.message);
+      else {
+        alert("Registro efetuado!");
+        listar();
+      }
+    }
+
+    // Listar registros
+    async function listar() {
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) return;
+      const { data, error } = await supabase.from("registros")
+        .select("*")
+        .eq("colaborador_id", user.id)
+        .order("ts", { ascending: false });
+      if (error) return alert(error.message);
+
+      const lista = document.getElementById("lista");
+      lista.innerHTML = "";
+      data.forEach(r => {
+        const li = document.createElement("li");
+        li.textContent = `${r.tipo} - ${r.dia} às ${new Date(r.ts).toLocaleTimeString()}`;
+        lista.appendChild(li);
+      });
+    }
+
+    // Logout
+    async function logout() {
+      await supabase.auth.signOut();
+      document.getElementById("auth").style.display = "block";
+      document.getElementById("painel").style.display = "none";
+    }
+  </script>
+</body>
+</html>
